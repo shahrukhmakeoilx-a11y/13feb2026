@@ -29,13 +29,15 @@ export async function loader(args) {
  * @param {Route.LoaderArgs}
  */
 async function loadCriticalData({context}) {
-  const [{collections}] = await Promise.all([
+  const [{collections}, simpleProducts] = await Promise.all([
     context.storefront.query(FEATURED_COLLECTION_QUERY),
+    context.storefront.query(SIMPLE_PRODUCTS_QUERY),
     // Add other queries here, so that they are loaded in parallel
   ]);
 
   return {
     featuredCollection: collections.nodes[0],
+    simpleProducts,
   };
 }
 
@@ -66,7 +68,33 @@ export default function Homepage() {
     <div className="home">
       <FeaturedCollection collection={data.featuredCollection} />
       <RecommendedProducts products={data.recommendedProducts} />
+
+      <h2>Simple Products</h2>
+{data.simpleProducts.products.nodes.map((product) => (
+  <div key={product.id}>
+    <h3>{product.title}</h3>
+    <p>{product.handle}</p>
+
+    <p>
+      {product.priceRange.minVariantPrice.amount}
+      {" "}
+      {product.priceRange.minVariantPrice.currencyCode}
+    </p>
+
+    {product.featuredImage && (
+      <img
+        src={product.featuredImage.url}
+        alt={product.featuredImage.altText}
+        width="150"
+      />
+    )}
+  </div>
+))}
+
+
     </div>
+
+    
   );
 }
 
@@ -135,7 +163,7 @@ const FEATURED_COLLECTION_QUERY = `#graphql
   }
   query FeaturedCollection($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 1, sortKey: UPDATED_AT, reverse: true) {
+    collections(first: 9, sortKey: UPDATED_AT, reverse: true) {
       nodes {
         ...FeaturedCollection
       }
@@ -164,13 +192,41 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
   }
   query RecommendedProducts ($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    products(first: 4, sortKey: UPDATED_AT, reverse: true) {
+    products(first: 20, sortKey: UPDATED_AT, reverse: true) {
       nodes {
         ...RecommendedProduct
       }
     }
   }
 `;
+
+const SIMPLE_PRODUCTS_QUERY = `#graphql
+  query SimpleProducts($country: CountryCode, $language: LanguageCode)
+  @inContext(country: $country, language: $language) {
+    products(first: 5) {
+      nodes {
+        id
+        title
+        handle
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+        featuredImage {
+          id
+          url
+          altText
+          width
+          height
+        }
+      }
+    }
+  }
+`;
+
+
 
 /** @typedef {import('./+types/_index').Route} Route */
 /** @typedef {import('storefrontapi.generated').FeaturedCollectionFragment} FeaturedCollectionFragment */
