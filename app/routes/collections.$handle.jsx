@@ -32,8 +32,10 @@ export async function loader(args) {
 async function loadCriticalData({context, params, request}) {
   const {handle} = params;
   const {storefront} = context;
+  const url = new URL(request.url);
+const sort = url.searchParams.get('sort') || 'TITLE';
   const paginationVariables = getPaginationVariables(request, {
-    pageBy: 8,
+    pageBy: 3,
   });
 
   if (!handle) {
@@ -42,7 +44,7 @@ async function loadCriticalData({context, params, request}) {
 
   const [{collection}] = await Promise.all([
     storefront.query(COLLECTION_QUERY, {
-      variables: {handle, ...paginationVariables},
+      variables: {handle, sortKey: sort, reverse: false, ...paginationVariables},
       // Add other queries here, so that they are loaded in parallel
     }),
   ]);
@@ -78,8 +80,24 @@ export default function Collection() {
   return (
     <div className="collection">
       <h1>{collection.title}</h1>
+      <p>{collection.products.nodes.length} Found</p>
       <p className="collection-description">{collection.description}</p>
-      <PaginatedResourceSection
+
+      <form method="get">
+      <select
+  name="sort"
+  onChange={(e) => e.target.form.submit()}
+>
+    <option value="TITLE">Title</option>
+    <option value="PRICE">Price</option>
+    <option value="BEST_SELLING">Best Selling</option>
+    <option value="CREATED">Newest</option>
+  </select>
+</form>
+
+
+
+       <PaginatedResourceSection
         connection={collection.products}
         resourcesClassName="products-grid"
       >
@@ -91,6 +109,11 @@ export default function Collection() {
           />
         )}
       </PaginatedResourceSection>
+
+ 
+
+
+
       <Analytics.CollectionView
         data={{
           collection: {
@@ -112,6 +135,7 @@ const PRODUCT_ITEM_FRAGMENT = `#graphql
     id
     handle
     title
+    description
     featuredImage {
       id
       altText
@@ -135,6 +159,8 @@ const COLLECTION_QUERY = `#graphql
   ${PRODUCT_ITEM_FRAGMENT}
   query Collection(
     $handle: String!
+     $sortKey: ProductCollectionSortKeys
+  $reverse: Boolean
     $country: CountryCode
     $language: LanguageCode
     $first: Int
@@ -149,9 +175,11 @@ const COLLECTION_QUERY = `#graphql
       description
       products(
         first: $first,
-        last: $last,
-        before: $startCursor,
-        after: $endCursor
+  last: $last,
+  before: $startCursor,
+  after: $endCursor,
+  sortKey: $sortKey,
+  reverse: $reverse
       ) {
         nodes {
           ...ProductItem
